@@ -291,6 +291,42 @@ def dspark(hf: str, a) -> tuple[dict, dict]:
     return t, {k: cfg[k] for k in keep}
 
 
+def dflash2(path: str, a) -> tuple[dict, dict]:
+    """incoai's DFlash2 drafter (bf16): its projections affine (q|k|v and gate|up stacked, every layer's k|v again as
+    `ctx_kv_proj`), the conv kernels' projections affine beside their bf16 base kernels, the selector's codebooks bf16
+    lookups and its hidden projection affine."""
+    m = mx.load(os.path.join(path, "model.safetensors"))
+    cfg = json.load(open(os.path.join(path, "config.json")))
+    t = {}
+    q = lambda name, to: quant(m[name], a.dense_bits, a.dense_group, t, to)
+    q("fc.weight", "dflash2.fc")
+    q("candidate_selector.hidden_projection.weight", "dflash2.hidden_projection")
+    for n in ("hidden_norm", "norm"):
+        t[f"dflash2.{n}.weight"] = m[f"{n}.weight"]
+    for n in ("predecessor_codebook", "successor_codebook"):
+        t[f"dflash2.{n}"] = m[f"candidate_selector.{n}"]
+    ctx = []
+    for i in range(cfg["num_hidden_layers"]):
+        s, d = f"layers.{i}.", f"dflash2.layers.{i}."
+        for n in ("input_layernorm", "post_attention_layernorm", "self_attn.q_norm", "self_attn.k_norm"):
+            t[d + n + ".weight"] = m[s + n + ".weight"]
+        quant(mx.concatenate([m[s + f"self_attn.{n}.weight"] for n in ("q_proj", "k_proj", "v_proj")]), a.dense_bits, a.dense_group, t, d + "self_attn.qkv_proj")
+        q(s + "self_attn.o_proj.weight", d + "self_attn.o_proj")
+        quant(mx.concatenate([m[s + "mlp.gate_proj.weight"], m[s + "mlp.up_proj.weight"]]), a.dense_bits, a.dense_group, t, d + "mlp.gate_up_proj")
+        q(s + "mlp.down_proj.weight", d + "mlp.down_proj")
+        for c in ("attention_conv", "mlp_conv"):
+            t[d + c + ".base_kernel"] = m[s + c + ".base_kernel"]
+            q(s + c + ".kernel_projection.weight", d + c + ".kernel_projection")
+        ctx += [m[s + "self_attn.k_proj.weight"], m[s + "self_attn.v_proj.weight"]]
+    quant(mx.concatenate(ctx), a.dense_bits, a.dense_group, t, "dflash2.ctx_kv_proj")
+    d = cfg["dflash_config"]
+    keep = {"num_hidden_layers": cfg["num_hidden_layers"], "num_attention_heads": cfg["num_attention_heads"],
+            "num_key_value_heads": cfg["num_key_value_heads"], "head_dim": cfg["head_dim"], "hidden_size": cfg["hidden_size"],
+            "intermediate_size": cfg["intermediate_size"], "sliding_window": cfg["sliding_window"],
+            "rms_norm_eps": cfg["rms_norm_eps"], "rope_theta": cfg["rope_parameters"]["rope_theta"], **d}
+    return t, keep
+
+
 def block_names(src: Source, i: int) -> list[str]:
     return src.names(f"{LM}model.layers.{i}.")
 
@@ -307,6 +343,7 @@ def main():
     p.add_argument("--layers", default="", help="only these blocks, e.g. 0-3 (default all)")
     p.add_argument("--only", default="", help="comma-separated parts: blocks,head,vision,dspark")
     p.add_argument("--index", default="", help="the weight index, if not yet in HF_DIR (a download in progress)")
+    p.add_argument("--dflash2", default="", help="incoai's DFlash2 drafter folder, for --only dflash2")
     p.add_argument("--wait", action="store_true", help="convert blocks as their shards finish downloading")
     a = p.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -341,6 +378,13 @@ def main():
         t, dspark_cfg = dspark(a.hf, a)
         wr.save("dspark", t)
         print(f"dspark {time.time() - t0:.0f}s", flush=True)
+    dflash2_cfg = None
+    if "dflash2" in parts:
+        if not a.dflash2:
+            raise SystemExit("--only dflash2 needs --dflash2 DIR (incoai/MiniMax-M3.1-Flash-DFlash2)")
+        t, dflash2_cfg = dflash2(a.dflash2, a)
+        wr.save("dflash2", t)
+        print(f"dflash2 {time.time() - t0:.0f}s", flush=True)
     if "blocks" in parts:
         todo = list(layers)
         while todo:
@@ -370,6 +414,10 @@ def main():
         if k in hf_cfg:
             cfg[k] = hf_cfg[k]
     cfg["vision_config"] = hf_cfg["vision_config"]
+    if dflash2_cfg is not None:
+        cfg["dflash2"] = dflash2_cfg
+    elif "dflash2" in old:
+        cfg["dflash2"] = old["dflash2"]
     if dspark_cfg is not None:
         cfg["dspark"] = dspark_cfg
     elif "dspark" in old:
