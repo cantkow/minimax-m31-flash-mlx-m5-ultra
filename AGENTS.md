@@ -65,10 +65,13 @@ Prompt ~1150 tok/s at 16k warm (14.2 s); 29k cold 33 s. Per extra verify row ~7.
 - Recipe launcher: mac/ (download, build incl. libjpeg-turbo 3.1.4.1 + libwebp 1.6.0, up/down, launchd), recipe.toml.
   JPEG/WebP built in ~/src and copied to zig-out/native/lib (PNG, JPEG, WebP answers verified).
 - Harness targets minimax-m31-mix34-m5 / minimax-m31-mix256k-m5 (+ .local.toml). Leaderboard build ~/tf-checks/minimax-suite.
-  Measurements wait for the upload (it evicts the unpinned weights: the first speed run's restart never loaded).
-  Then per target: speed (drafted), plain ruler (--no-drafts server, mlx-speed --no-restart), structured, prefill, the
-  thinking-off quality plan (dsv41-quality-off), leaderboard; stats; README with the numbers; then report the review
-  pass to the user and push only when told.
+  HF uploads done (revisions pinned in mac/config.py). mix34 runs so far (runs/minimax-m31-mix34-m5/): speed
+  20261023-205238 (drafted: 1 stream 42.1/65.9/47.5/56.8, 2 streams 49.7/65.8/53.9/76.1; turns resumed == again),
+  plain mlx-speed (1: 43.4/43.3/43.4/43.5, 2: 62.2/61.6/61.8/62.1; the 4-stream row queues past parallel 2: not
+  quoted), structured 18/18 + drafted == plain 12/12, tools 5/5 after 39746b53 (named tool_choice repeated calls in
+  the generic JSON form: now MiniMax's own markup via xgrammar minimax_m3_xml). Next: dsv41-quality-off (running),
+  prefill-64k (new plan), then all of it on mix256k, leaderboard x2, README, stats commit, review report.
+  Never start a server while another is shutting down (wait for no tensorfold-native process).
 
 Tried and dropped: wide-MB dense row kernels (register spill, 236 ms at 8 rows), SwiGLU folded into down projections
 (recomputed per tile, slower), concurrent encoder with barriers (encode cost cancels the GPU gain).
