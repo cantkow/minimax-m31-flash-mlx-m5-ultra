@@ -1,6 +1,6 @@
 # MiniMax-M3.1-Flash on TensorFold Metal (M5 Ultra): state for the next session
 
-Updated 2026-10-23 ~16:30 CDT. Local only: nothing pushed, no PR, no harness target, no public recipe yet.
+Updated 2026-10-23 ~19:30 CDT. Local only: nothing pushed, no PR, no harness target, no public recipe yet.
 Ornith is down on purpose (the user said leave it down); :8888 is empty. No server is running.
 
 ## Where things are
@@ -24,7 +24,7 @@ Ornith is down on purpose (the user said leave it down); :8888 is empty. No serv
 ```
 cd ~/tf-checks/minimax && ~/tools/zig-0.17.0/zig build native -Dcpu=native   # libtfgrammar already in zig-out/native/lib
 MINIMAX_LOAD_LIMIT_GB=226 ./zig-out/native/bin/tensorfold-native serve ~/models/MiniMax-M3.1-Flash-TF-mix34 \
-  --host 127.0.0.1 --port 8897 --parallel 1 --context 16384 --prompt-cache-gib 4
+  --host 127.0.0.1 --port 8897 --parallel 1 --context 16384 --prompt-cache-gib 4 --vision
 ```
 DFlash2 drafts by default; `MINIMAX_DRAFTER=dspark` uses the release's DSpark head; `MM_DRAFT_TRACE=1` traces rounds.
 One model copy at a time on this Mac (the reference in MLX also holds ~200 GiB: never run it beside a server).
@@ -34,17 +34,22 @@ One model copy at a time on this Mac (the reference in MLX also holds ~200 GiB: 
   bf16 noise is larger). This release predicts raw text poorly in every implementation (HF, ref, engine agree).
 - Drafted == plain token for token (DSpark and DFlash2), windows == one-row steps bit for bit, 2 streams == solo,
   29k needle found, tools (plain/stream/required), json_schema, thinking on/off.
+- Images (--vision, commit 7ea084f6): tower = transformers' (tools/vision_ref.py vs tf-minimax-vision: rel err 0.030
+  to fp32, torch bf16 0.039), 86 ms for 540 tokens; chat API reads shapes/colours/text, two images a prompt work;
+  replies identical cache on/off and drafted/plain. 576 tokens an image (672x672, the release processor's cap); each
+  image its own tower pass. JPEG/WebP refused here until libjpeg-turbo 3.1.4.1 / libwebp 1.6.0 are built on the Mac.
+- Prompt path: tiled router reverted (changed picks); prompt chunks vs 16-row windows agree as closely as either does
+  with the reference over 46 rows (one near-flat row, 1663 of logs/chk/p3kc, differs).
 - Quality vs NVFP4 reference (KL, top-1): q3 0.304/76.8%, mix34 0.279/81.1%, mix34-d4 0.360/76.7%.
 
 ## Speed (single stream, greedy, served)
 mix34: plain 43 tok/s, drafted code ~49-52, prose ~48. mix34-d4: plain 53, drafted code 66, prose 53.
-Prompt ~1100 tok/s at 16k warm (15 s); 29k cold 33 s. Per extra verify row ~7.5 ms (4 new experts), draft pass ~8 ms.
+Prompt ~1150 tok/s at 16k warm (14.2 s); 29k cold 33 s. Per extra verify row ~7.5 ms (4 new experts), draft pass ~8 ms.
 
 ## Open work (in order)
-1. Measure the last commit (tiled router + tensor-unit index scores for prompt chunks): unverified, check 16k prompt
-   time and that last-row logits match the reference (prompt path, within bf16 rounding).
+1. JPEG/WebP decoders on the Mac; image docs (limits, settings).
 2. Draft pass overhead (~110 launches, 5.6 ms in the five layers).
-3. Vision (tower in model-vision.safetensors, skipped at load now); prompt cache + drafter resume (snapshots don't keep
+3. Prompt cache + drafter resume (snapshots don't keep
    drafter context; test with >= 4 GiB cache at 29k).
 4. Remove PROFILE-ONLY switches (MM_SKIP in forward.zig, MM_DRAFT_SKIP in dflash2.zig), lean check (<=600 lines),
    zig build test / kernel contract, squash; then a harness target and recipe docs. Ask the user before pushing.
