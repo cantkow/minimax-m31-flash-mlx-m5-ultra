@@ -1,6 +1,6 @@
 # MiniMax-M3.1-Flash on TensorFold Metal (M5 Ultra): state for the next session
 
-Updated 2026-10-23 ~21:30 CDT. Local only: nothing pushed, no PR, no harness target, no public recipe yet.
+Updated 2026-10-23 ~21:00 CDT. Local only: nothing pushed, no PR, no harness target, no public recipe yet.
 Ornith is down on purpose (the user said leave it down); :8888 is empty. No server is running.
 
 ## Where things are
@@ -54,13 +54,21 @@ One model copy at a time on this Mac (the reference in MLX also holds ~200 GiB: 
 mix34: plain 43 tok/s, drafted code ~49-52, prose ~48. mix34-d4: plain 53, drafted code 66, prose 53.
 Prompt ~1150 tok/s at 16k warm (14.2 s); 29k cold 33 s. Per extra verify row ~7.5 ms (4 new experts), draft pass ~8 ms.
 
-## Open work (in order)
-1. JPEG/WebP decoders on the Mac; image docs (limits, settings).
-2. Draft pass overhead (~110 launches, 5.6 ms in the five layers).
-3. Prompt cache + drafter resume (snapshots don't keep
-   drafter context; test with >= 4 GiB cache at 29k).
-4. Remove PROFILE-ONLY switches (MM_SKIP in forward.zig, MM_DRAFT_SKIP in dflash2.zig), lean check (<=600 lines),
-   zig build test / kernel contract, squash; then a harness target and recipe docs. Ask the user before pushing.
+## Shipping (user: "ship both, make int8 the default"; "publish both" and quality runs approved, thinking off)
+- int8 cache is the default (c32d30c4); MINIMAX_KV_CACHE=bf16 opts out (byte-identical to before). mix34 + images at
+  int8: 68,352-token window under the 226 GB limit; mix256k: 262,144.
+- Review branch `minimax-m3` (squashed: moe_route 2e7ec04a, server 847c060d, family da75eb49; tree == minimax-m3-main,
+  WIP history kept as minimax-m3-wip). CI steps pass locally (fmt, test, kernel contract, golden, security, lean 0 new).
+  Not pushed. Flint's PR #1177 (moe_route) still open.
+- HF: BobClawblaw/MiniMax-M3.1-Flash-MLX-mix34 and -mix256k are PUBLIC (private storage limit forced it) with cards
+  from cards/*.md; upload-large-folder running (log logs/hf-upload.log). Pin their revisions in mac/config.py VARIANTS.
+- Recipe launcher: mac/ (download, build incl. libjpeg-turbo 3.1.4.1 + libwebp 1.6.0, up/down, launchd), recipe.toml.
+  JPEG/WebP built in ~/src and copied to zig-out/native/lib (PNG, JPEG, WebP answers verified).
+- Harness targets minimax-m31-mix34-m5 / minimax-m31-mix256k-m5 (+ .local.toml). Leaderboard build ~/tf-checks/minimax-suite.
+  Measurements wait for the upload (it evicts the unpinned weights: the first speed run's restart never loaded).
+  Then per target: speed (drafted), plain ruler (--no-drafts server, mlx-speed --no-restart), structured, prefill, the
+  thinking-off quality plan (dsv41-quality-off), leaderboard; stats; README with the numbers; then report the review
+  pass to the user and push only when told.
 
 Tried and dropped: wide-MB dense row kernels (register spill, 236 ms at 8 rows), SwiGLU folded into down projections
 (recomputed per tile, slower), concurrent encoder with barriers (encode cost cancels the GPU gain).
