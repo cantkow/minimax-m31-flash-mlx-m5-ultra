@@ -1,6 +1,6 @@
 # MiniMax-M3.1-Flash on TensorFold Metal (M5 Ultra): state for the next session
 
-Updated 2026-10-23 ~21:00 CDT. Local only: nothing pushed, no PR, no harness target, no public recipe yet.
+Updated 2026-10-24 ~04:45 CDT. Local only: nothing pushed, no PR, no harness target, no public recipe yet.
 Ornith is down on purpose (the user said leave it down); :8888 is empty. No server is running.
 
 ## Where things are
@@ -75,3 +75,14 @@ Prompt ~1150 tok/s at 16k warm (14.2 s); 29k cold 33 s. Per extra verify row ~7.
 
 Tried and dropped: wide-MB dense row kernels (register spill, 236 ms at 8 rows), SwiGLU folded into down projections
 (recomputed per tile, slower), concurrent encoder with barriers (encode cost cancels the GPU gain).
+
+## 2026-10-24: everything measured, waiting on the user's go
+- Engine rebased: branch `minimax-m3-rebased` at 904432fc (4 commits on origin/main 1715ccee; tip amended for a
+  lean comment). `minimax-m3` (f4657d5d) is the same on the old base. CI steps pass on both. Not pushed.
+- Harness runs (all kept, raw in evidence/): mix34 + mix256k speed, mlx-speed, structured, quality-off, prefill
+  (mix256k) / prefill-64k (mix34); quick on the rebased build (all pass but `urls`: image URLs are off without
+  --vision-urls; README says data URLs only). IFEval 86/150 on both is the model (long replies + format misses).
+- README written (no PENDING but the PR link and leaderboard lines). `python3 -m mac build/up/chat/down` checked from a
+  clean cache. recipe.toml pins 904432fc. Leaderboard build ~/tf-checks/minimax-suite = 904432fc + suite commit.
+- Waiting on the user: push engine branch + PR, publish recipe (fresh history without AGENTS.md), leaderboard x2,
+  harness stats commit, HF card status line.
