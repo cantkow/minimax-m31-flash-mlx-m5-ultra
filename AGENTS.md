@@ -1,6 +1,6 @@
 # MiniMax-M3.1-Flash on TensorFold Metal (M5 Ultra): state for the next session
 
-Updated 2026-10-23 ~19:30 CDT. Local only: nothing pushed, no PR, no harness target, no public recipe yet.
+Updated 2026-10-23 ~21:30 CDT. Local only: nothing pushed, no PR, no harness target, no public recipe yet.
 Ornith is down on purpose (the user said leave it down); :8888 is empty. No server is running.
 
 ## Where things are
@@ -26,6 +26,8 @@ cd ~/tf-checks/minimax && ~/tools/zig-0.17.0/zig build native -Dcpu=native   # l
 MINIMAX_LOAD_LIMIT_GB=226 ./zig-out/native/bin/tensorfold-native serve ~/models/MiniMax-M3.1-Flash-TF-mix34 \
   --host 127.0.0.1 --port 8897 --parallel 1 --context 16384 --prompt-cache-gib 4 --vision
 ```
+Long context (256k): `MINIMAX_KV_CACHE=int8 ... serve ~/models/MiniMax-M3.1-Flash-TF-mix256k --context 262144 --vision`
+(19.6 GiB of caches; mix256k = q3 shards + mix34's 4-bit experts on layers 22, 24, 59, symlinks, 189.2 GiB on disk).
 DFlash2 drafts by default; `MINIMAX_DRAFTER=dspark` uses the release's DSpark head; `MM_DRAFT_TRACE=1` traces rounds.
 One model copy at a time on this Mac (the reference in MLX also holds ~200 GiB: never run it beside a server).
 
@@ -38,6 +40,12 @@ One model copy at a time on this Mac (the reference in MLX also holds ~200 GiB: 
   to fp32, torch bf16 0.039), 86 ms for 540 tokens; chat API reads shapes/colours/text, two images a prompt work;
   replies identical cache on/off and drafted/plain. 576 tokens an image (672x672, the release processor's cap); each
   image its own tower pass. JPEG/WebP refused here until libjpeg-turbo 3.1.4.1 / libwebp 1.6.0 are built on the Mac.
+- int8 cache (commit 81475db3, MINIMAX_KV_CACHE=int8; bf16 stays the default and byte-identical): 1312 B a token a
+  layer vs 2304; windows == one-row steps under it. 1024-row check vs the NVFP4 reference (c-nv.npy, p1kc.json), today's
+  engine: mix34 bf16 0.246 KL / 81.1% top-1, mix34 int8 0.250 / 80.0%, mix256k bf16 0.301 / 78.3%, mix256k int8
+  0.284 / 78.2%, q3 int8 0.300 / 77.3% (the kept 0.279/0.304 are an older engine's).
+- 256k served (mix256k, int8, images, DFlash2): needle found at 103,770 tokens (156 s prompt) and 251,713 tokens (545 s,
+  462 tok/s; decode 45 tok/s drafted). At 251k the Mac showed 212 GiB wired, ~4 GiB free: the 226 GB limit's edge.
 - Prompt path: tiled router reverted (changed picks); prompt chunks vs 16-row windows agree as closely as either does
   with the reference over 46 rows (one near-flat row, 1663 of logs/chk/p3kc, differs).
 - Quality vs NVFP4 reference (KL, top-1): q3 0.304/76.8%, mix34 0.279/81.1%, mix34-d4 0.360/76.7%.
