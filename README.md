@@ -1,7 +1,7 @@
 # MiniMax-M3.1-Flash on one M5 Ultra (TensorFold native)
 
 > **Superseded as the default** by
-> [minimax-m31-flash-exl3-m5-ultra](https://github.com/BobClawblaw/minimax-m31-flash-exl3-m5-ultra), which serves
+> [minimax-m31-flash-exl3-m5-ultra](https://github.com/cantkow/minimax-m31-flash-exl3-m5-ultra), which serves
 > Mia-AiLab's published EXL3 pack as is and stays much closer to the release: teacher-forced KL 0.079 and 89.9% top-1
 > agreement against these conversions' 0.244-0.295 and 78-81% (different text and lengths; KL is a proxy, not a
 > benchmark). This recipe stays for its speed (about 43 tokens a second against 33) and for reference; its measured
@@ -33,7 +33,7 @@ release's DSpark head and incoai's [DFlash2 drafter](https://huggingface.co/inco
 
 The engine's `minimax_m3` family is in [ashhart/TensorFold#1235](https://github.com/ashhart/TensorFold/pull/1235);
 until it merges, this recipe builds the pinned commit of its branch (114cc80e9, `minimax-m3` on
-[BobClawblaw/TensorFold](https://github.com/BobClawblaw/TensorFold/tree/minimax-m3)). Every one of the family's
+[cantkow/TensorFold](https://github.com/cantkow/TensorFold/tree/minimax-m3)). Every one of the family's
 Metal kernels is registered with TensorFold's kernel contract (50 kernels, gates 1-4 and launch limits).
 
 ## Quick start
@@ -42,7 +42,7 @@ Needs an M5 Mac with 256 GB (the M5's tensor units; nothing smaller holds the we
 `hf` and [Zig 0.17.0](https://ziglang.org/download/).
 
 ```bash
-git clone https://github.com/BobClawblaw/TensorFold ~/github/TensorFold
+git clone https://github.com/cantkow/TensorFold ~/github/TensorFold
 cp local.example.toml local.toml      # then set zig and the variant (and paths, if yours differ)
 python3 -m mac download               # the variant's checkpoint at its pinned revision, into ~/models
 python3 -m mac build                  # the pinned engine, libtfgrammar and the JPEG/WebP decoders
@@ -127,7 +127,7 @@ not come up with about 25 GB held by other programs, on this head and on cb35b7c
 
 ## Measured
 
-Through [recipe-harness](https://github.com/BobClawblaw/recipe-harness) (targets `minimax-m31-mix34-m5` and
+Through [recipe-harness](https://recipes.c21r.com) (targets `minimax-m31-mix34-m5` and
 `minimax-m31-mix256k-m5`, the qwen Spark recipe's ruler and suite at commit 277c842a1481), greedy, 256-token replies,
 the bf16 cache; the raw results are in `evidence/*-bf16`.
 

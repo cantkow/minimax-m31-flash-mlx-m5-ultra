@@ -3,7 +3,7 @@
 variant = "mix256k"                               # or "mix34" (65,536 tokens, a little closer to the release)
 
 [engine]
-tensorfold_src = "~/github/TensorFold"            # a clone of github.com/BobClawblaw/TensorFold holding tensorfold_sha
+tensorfold_src = "~/github/TensorFold"            # a clone of github.com/cantkow/TensorFold holding tensorfold_sha
 zig = "~/tools/zig-0.17.0/zig"
 
 [local]

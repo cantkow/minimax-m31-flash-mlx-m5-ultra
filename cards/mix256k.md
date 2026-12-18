@@ -19,7 +19,7 @@ serve on one Apple M5 Ultra with 256 GB. Sized for the longest window: beside it
 
 **Serving:** the engine's `minimax_m3` family is in
 [ashhart/TensorFold#1235](https://github.com/ashhart/TensorFold/pull/1235); the serving recipe, with its launcher,
-settings and measurements, is [BobClawblaw/minimax-m31-flash-mlx-m5-ultra](https://github.com/BobClawblaw/minimax-m31-flash-mlx-m5-ultra).
+settings and measurements, is [cantkow/minimax-m31-flash-mlx-m5-ultra](https://github.com/cantkow/minimax-m31-flash-mlx-m5-ultra).
 This checkpoint does not load in mlx-lm or mlx-vlm: the layout is MLX affine quantization, but the model is
 TensorFold's.
 
@@ -47,7 +47,7 @@ transformers' modeling code), over the 1,024 positions of one chat, with the eng
 | mix256k | 0.301 | 78.3% |
 
 Through the recipe harness's suite, thinking off, with the engine's bf16 cache: GSM8K 0.976, MGSM 0.821, MMLU 0.819, MATH-500 0.900, IFEval 89/150 (loose), tools 56/60, JSON 30/30 (with the earlier int8 cache: MGSM 0.875, MATH-500 0.908, IFEval 86/150, tools 55/60, the rest the same). Speeds, the other variant's numbers and how they were measured are in the
-[recipe's README](https://github.com/BobClawblaw/minimax-m31-flash-mlx-m5-ultra#measured).
+[recipe's README](https://github.com/cantkow/minimax-m31-flash-mlx-m5-ultra#measured).
 
 ## License
 
